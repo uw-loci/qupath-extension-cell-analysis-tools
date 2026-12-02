@@ -506,16 +506,32 @@ public final class ApposeSupport {
         }
     }
 
+    /** Appose 0.12's prefix on every debug line, e.g. {@code [SERVICE-2] } or {@code [WORKER-2] }. */
+    private static final Pattern DEBUG_TAG = Pattern.compile("^\\[[A-Z]+-\\d+\\] ?");
+
+    /**
+     * A debug line without Appose's leading {@code [SERVICE-n]} or
+     * {@code [WORKER-n]} tag and the one space after it; the rest is kept as
+     * is, so traceback indentation survives. Null stays null.
+     */
+    public static String stripDebugTag(String debugLine) {
+        if (debugLine == null) {
+            return null;
+        }
+        return DEBUG_TAG.matcher(debugLine).replaceFirst("");
+    }
+
     /**
      * True for the JSON request and response envelopes Appose echoes through
-     * the debug listener. They are the protocol, not output, and a console
-     * that shows them buries the lines a user is looking for.
+     * the debug listener, with or without its {@code [SERVICE-n]} tag. They are
+     * the protocol, not output, and a console that shows them buries the lines
+     * a user is looking for.
      */
     public static boolean isProtocolEnvelope(String debugLine) {
         if (debugLine == null) {
             return false;
         }
-        String t = debugLine.strip();
+        String t = stripDebugTag(debugLine).strip();
         return t.startsWith("{") && (t.contains("\"requestType\"") || t.contains("\"responseType\""));
     }
 

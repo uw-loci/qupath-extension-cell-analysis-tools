@@ -11,6 +11,7 @@ package qupath.ext.qpcat.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -143,6 +144,26 @@ class ApposeSupportTest {
         assertTrue(ApposeSupport.isProtocolEnvelope("{\"task\": \"1\", \"responseType\": \"UPDATE\"}"));
         assertFalse(ApposeSupport.isProtocolEnvelope("[INFO] loading model"));
         assertFalse(ApposeSupport.isProtocolEnvelope(null));
+    }
+
+    @Test
+    void taggedProtocolEnvelopesAreDetected() {
+        // Appose 0.12 debug lines start with the service or worker tag.
+        assertTrue(ApposeSupport.isProtocolEnvelope(
+                "[SERVICE-2] {\"task\":\"7c92\",\"requestType\":\"EXECUTE\",\"script\":\"import os\\n\"}"));
+        assertTrue(ApposeSupport.isProtocolEnvelope("[SERVICE-12] {\"task\":\"7c92\",\"responseType\":\"LAUNCH\"}"));
+        assertFalse(ApposeSupport.isProtocolEnvelope("[WORKER-2] 2026-12-01 12:40:30,830 - app - INFO - loaded"));
+        assertFalse(ApposeSupport.isProtocolEnvelope("[WORKER-2] [INFO] loading model"));
+    }
+
+    @Test
+    void debugTagIsStripped() {
+        assertEquals("loaded", ApposeSupport.stripDebugTag("[WORKER-2] loaded"));
+        assertEquals("  File \"x.py\", line 3", ApposeSupport.stripDebugTag("[WORKER-10]   File \"x.py\", line 3"));
+        assertTrue(ApposeSupport.isProtocolEnvelope("[SERVICE-10]   {\"responseType\":\"LAUNCH\"}"));
+        assertEquals("[INFO] x", ApposeSupport.stripDebugTag("[INFO] x"));
+        assertEquals("plain", ApposeSupport.stripDebugTag("plain"));
+        assertNull(ApposeSupport.stripDebugTag(null));
     }
 
     @Test
