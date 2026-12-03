@@ -55,6 +55,12 @@ class BugReportServiceScrubPathsTest {
     }
 
     @Test
+    void redactsNonAsciiCaseVariantPath() {
+        assertThat(BugReportService.scrubPaths("C:\\USERS\\M\u00dcLLER\\x", "C:\\Users\\M\u00fcller", true))
+                .isEqualTo("~\\x");
+    }
+
+    @Test
     void redactsEveryFormWithinOneLog() {
         // The failure mode was per-line, so a mixed log is the real regression
         // guard: no occurrence of the username may survive anywhere.

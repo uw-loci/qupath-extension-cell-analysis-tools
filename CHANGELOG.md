@@ -233,6 +233,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); QP-
 
 ### Fixed
 
+- **Bug reports now hide a Windows user name with accented or other non-English letters even when its letter case differs.** A path such as `C:\USERS\MÜLLER` for the account `Müller` was left unredacted.
+
 - **A broken GPU Leiden result is caught even when cuGraph misreports its modularity.**
   cuGraph 26.10 sometimes reports only the share of edge weight inside clusters and leaves out
   the resolution term, so the number it returns can never be negative. The check that sends a
