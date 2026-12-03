@@ -299,7 +299,7 @@ def leiden_gpu(graph, n_cells, resolution, seed):
     """cuGraph Leiden (what cugraph.leiden calls, max_iter 100, theta 1.0).
 
     :param graph: (handle, SGGraph) from cugraph_graph
-    :return: (int32 labels, cuGraph's modularity, cluster count, degenerate)
+    :return: (int32 labels, cuGraph's modularity, cluster count)
     """
     import cupy as cp
     import pylibcugraph as plc
@@ -321,8 +321,7 @@ def leiden_gpu(graph, n_cells, resolution, seed):
     labels = np.empty(n_cells, dtype=np.int32)
     labels[vertex] = cp.asnumpy(partition)
     n_clusters = int(np.unique(labels).size)
-    degenerate = n_clusters >= n_cells or q_native < 0
-    return labels, float(q_native), n_clusters, degenerate
+    return labels, float(q_native), n_clusters
 
 
 def use_managed_memory():
@@ -404,15 +403,16 @@ def leiden_stage(job, memory):
         leiden_s = check_s = 0.0
         for i, res in enumerate(params["resolutions"]):
             t0 = time.monotonic()
-            labels, q_native, n_clusters, degenerate = leiden_gpu(
-                graph, n_cells, float(res), seed
-            )
+            labels, q_native, n_clusters = leiden_gpu(graph, n_cells, float(res), seed)
             leiden_s += time.monotonic() - t0
             name = "labels_%d.npy" % i
             np.save(os.path.join(job, name), labels)
             t0 = time.monotonic()
             q_check = modularity(csr, labels, float(res))
             check_s += time.monotonic() - t0
+            # The recomputed value, not cuGraph's: cuGraph 26.10 sometimes reports
+            # only the inside-weight share, which can never be negative.
+            degenerate = n_clusters >= n_cells or q_check < 0
             rows.append(
                 {
                     "resolution": float(res),

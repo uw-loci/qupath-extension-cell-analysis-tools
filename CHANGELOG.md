@@ -233,6 +233,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); QP-
 
 ### Fixed
 
+- **A broken GPU Leiden result is caught even when cuGraph misreports its modularity.**
+  cuGraph 26.10 sometimes reports only the share of edge weight inside clusters and leaves out
+  the resolution term, so the number it returns can never be negative. The check that sends a
+  broken GPU partition (every cell its own cluster, or modularity below zero) to igraph now uses
+  QP-CAT's own recomputed modularity. Correct GPU results are unaffected; the run log still
+  shows both values.
+
 - **Python workers run in UTF-8 mode on every host.** The worker now starts with `PYTHONUTF8=1`
   (unless QuPath was started with `PYTHONUTF8` set), so on Windows the files it reads and writes
   without an explicit encoding, its paths and its error output use UTF-8 like the Linux and macOS
