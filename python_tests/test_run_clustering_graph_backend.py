@@ -21,7 +21,7 @@ ig = pytest.importorskip("igraph")
 # steer it: GRAPHFAIL fails the graph stage, KILLED kills it without a report,
 # OOM makes the device-memory Leiden stage run out of card memory, WSL makes the
 # driver think it runs inside WSL2, LEIDENFAIL fails Leiden for another reason,
-# DEGEN marks resolution 0.5 degenerate.
+# DEGEN makes resolution 0.5 return every cell as its own cluster.
 _STAND_INS = textwrap.dedent("""
     def versions():
         return {"gpu": "stub GPU", "cuml": "0", "cugraph": "0", "rapids_singlecell": "0"}
@@ -58,8 +58,9 @@ _STAND_INS = textwrap.dedent("""
         part = g.community_leiden(objective_function="modularity", weights=up.data.tolist(),
                                   resolution=resolution, n_iterations=-1)
         lab = np.asarray(part.membership, dtype=np.int32)
-        degenerate = "DEGEN" in os.getcwd() and resolution == 0.5
-        return lab, 0.5, int(len(set(lab))), degenerate
+        if "DEGEN" in os.getcwd() and resolution == 0.5:
+            lab = np.arange(n_cells, dtype=np.int32)  # what cuGraph returns on hub graphs
+        return lab, 0.5, int(len(set(lab)))
 
 """)
 
