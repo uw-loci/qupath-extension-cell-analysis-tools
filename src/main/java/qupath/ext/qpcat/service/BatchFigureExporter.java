@@ -317,7 +317,7 @@ public final class BatchFigureExporter {
                 options.getFilenamePattern(),
                 fileLabel,
                 plot.getSlug(),
-                saved != null ? saved.getName() : options.getResultName(),
+                saved.getName(),
                 fmt.getExtension());
         Path target = options.getOutputDir().resolve(filename);
 
