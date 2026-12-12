@@ -272,7 +272,9 @@ it before any clustering starts, or fails during that build.
 
 If the environment is missing, the headless run tries to build it (5-15 minutes, needs
 internet). Whether that build succeeds without the GUI has not been checked; building it once
-from the GUI is the route to use when it fails.
+from the GUI is the route to use when it fails. When a QuPath window is open (for example, a
+script run from the Script Editor), QP-CAT first asks where to build it and whether to start;
+canceling that question stops the run with "setting it up was canceled".
 
 **What to do:**
 
