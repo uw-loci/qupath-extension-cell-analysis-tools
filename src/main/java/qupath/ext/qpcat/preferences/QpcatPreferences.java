@@ -206,6 +206,14 @@ public final class QpcatPreferences {
     private static final StringProperty envLastBuiltDir = PathPrefs.createPersistentPreference(
             "qpcat.env.lastBuiltDir", "");
 
+    /**
+     * Base directory for the VEST viewer's small environment, or blank to build it beside the
+     * clustering environment. Its own setting so that changing it in the VEST setup prompt does
+     * not move the clustering environment. Not in the preference pane.
+     */
+    private static final StringProperty vestEnvBaseDir = PathPrefs.createPersistentPreference(
+            "qpcat.env.vestBaseDir", "");
+
     private static final IntegerProperty aeLatentDim = PathPrefs.createPersistentPreference(
             "qpcat.ae.latentDim", 16);
 
@@ -503,6 +511,14 @@ public final class QpcatPreferences {
     public static String getEnvBaseDir() { return envBaseDir.get(); }
     public static void setEnvBaseDir(String v) { envBaseDir.set(v == null ? "" : v.strip()); }
     public static StringProperty envBaseDirProperty() { return envBaseDir; }
+
+    /** Base dir for the VEST environment: its own setting if made, else {@link #getEnvBaseDir()}. */
+    public static String getVestEnvBaseDir() {
+        String v = vestEnvBaseDir.get();
+        return v == null || v.isBlank() ? getEnvBaseDir() : v;
+    }
+    /** Sets the VEST environment's base dir; "" builds it beside the clustering environment. */
+    public static void setVestEnvBaseDir(String v) { vestEnvBaseDir.set(v == null ? "" : v.strip()); }
 
     /** Directory an environment was last successfully built at; "" if none. */
     public static String getEnvLastBuiltDir() { return envLastBuiltDir.get(); }

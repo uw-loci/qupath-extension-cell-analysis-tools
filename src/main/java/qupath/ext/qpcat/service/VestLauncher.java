@@ -3,6 +3,7 @@ package qupath.ext.qpcat.service;
 import org.apposed.appose.Appose;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import qupath.ext.qpcat.preferences.QpcatPreferences;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -46,15 +47,14 @@ public final class VestLauncher {
 
     private VestLauncher() {}
 
-    /** Directory the VEST pixi env lives in (matches the main service's convention). */
+    /** Directory the VEST pixi env lives in, under {@link QpcatPreferences#getVestEnvBaseDir()}. */
     static Path getEnvDir() {
-        return Path.of(System.getProperty("user.home"),
-                ".local", "share", "appose", ENV_NAME);
+        return ApposeEnvLocation.resolve(QpcatPreferences.getVestEnvBaseDir(), ENV_NAME);
     }
 
     /** True once the pixi env has been built. */
     public static boolean isEnvBuilt() {
-        return Files.isDirectory(getEnvDir().resolve(".pixi"));
+        return ApposeEnvLocation.isBuilt(getEnvDir());
     }
 
     /** True while a VEST server is running. */
@@ -145,15 +145,19 @@ public final class VestLauncher {
             return;
         }
         report(status, "Building the VEST environment (one-time, ~165 MB download)...");
-        logger.info("Building VEST Appose env '{}' at {}", ENV_NAME, getEnvDir());
+        Path envDir = getEnvDir();
+        logger.info("Building VEST Appose env '{}' at {}", ENV_NAME, envDir);
         String toml = ApposeSupport.loadResource(VEST_TOML_RESOURCE);
         try {
+            Files.createDirectories(envDir);
             // TCCL-wrapped: the pixi Scheme/BuilderFactory is resolved via ServiceLoader.
             ApposeClusteringService.withExtensionClassLoader(() -> {
                 Appose.pixi()
                         .content(toml)
                         .scheme("pixi.toml")
                         .name(ENV_NAME)
+                        .base(envDir.toFile())
+                        .env(ApposeEnvLocation.pixiCacheEnv(envDir))
                         .logDebug()
                         .subscribeOutput(m -> logger.info("[vest-pixi] {}", m))
                         .subscribeError(m -> logger.warn("[vest-pixi] {}", m))

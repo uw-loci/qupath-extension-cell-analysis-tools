@@ -20,6 +20,11 @@ Change it when the home directory is quota-limited. On HPC and managed desktops 
 install this size fails there with `Quota exceeded (os error 122)`, and the extension
 cannot be used at all. Point it at scratch or project storage instead.
 
+The setup window offers the location before anything is downloaded, and so does the
+"set up now?" question a script or batch run asks when the environment is not built yet.
+With a location chosen, pixi's download cache goes in a `pixi-cache` folder beside the
+environments instead of in your home folder.
+
 Changing the location builds a **new** environment. The old one is left alone, and
 QP-CAT offers to remove it only after the new one is built and verified -- never
 automatically, because until then the old one is the only working copy.

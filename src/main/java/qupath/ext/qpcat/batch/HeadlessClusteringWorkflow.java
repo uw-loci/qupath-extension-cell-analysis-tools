@@ -71,6 +71,10 @@ public final class HeadlessClusteringWorkflow {
         // (the env must already be built; this only spins up the Python worker).
         ApposeClusteringService service = ApposeClusteringService.getInstance();
         if (!service.isAvailable()) {
+            if (!ApposeClusteringService.confirmFirstBuild("Set up and run")) {
+                throw new IOException("The QP-CAT Python environment is not set up, and setting it up "
+                        + "was canceled. Use Extensions > QP-CAT > Setup & help > Set up analysis environment, then run again.");
+            }
             logger.info("[headless-cluster] initializing QPCAT service...");
             service.initialize(progressMessage);
         }

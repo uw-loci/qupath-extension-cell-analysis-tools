@@ -3,6 +3,7 @@ package qupath.ext.qpcat.ui;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
@@ -16,9 +17,6 @@ import qupath.ext.qpcat.preferences.QpcatPreferences;
 import qupath.ext.qpcat.service.ApposeClusteringService;
 import qupath.ext.qpcat.service.ApposeEnvLocation;
 
-import javafx.stage.DirectoryChooser;
-
-import java.io.File;
 import java.nio.file.Path;
 
 /**
@@ -37,6 +35,7 @@ public class SetupEnvironmentDialog {
     private Button closeButton;
     private Label locationLabel;
     private ComboBox<ComputeVariant> variantCombo;
+    private Node locationRow;
 
     public SetupEnvironmentDialog(Stage owner, Runnable onComplete) {
         this.owner = owner;
@@ -64,35 +63,11 @@ public class SetupEnvironmentDialog {
         locationLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
         refreshLocationLabel();
 
-        Button browseBtn = new Button("Change...");
-        browseBtn.setTooltip(Tooltips.of(
-                "Choose where the environment is built.\n\n"
-                + "The default is inside your home directory, which is right on most\n"
-                + "machines. On HPC and managed desktops the home directory is often\n"
-                + "quota-limited, and an environment this size fails there with\n"
-                + "'Quota exceeded'. Point it at scratch or project storage instead."));
-        browseBtn.setOnAction(e -> {
-            DirectoryChooser dc = new DirectoryChooser();
-            dc.setTitle("Choose where to build the QP-CAT Python environment");
-            String current = QpcatPreferences.getEnvBaseDir();
-            File start = (current != null && !current.isBlank()) ? new File(current) : null;
-            if (start != null && start.isDirectory()) {
-                dc.setInitialDirectory(start);
-            }
-            File chosen = dc.showDialog(dialog);
-            if (chosen != null) {
-                QpcatPreferences.setEnvBaseDir(chosen.getAbsolutePath());
-                refreshLocationLabel();
-            }
-        });
-
-        Button defaultBtn = new Button("Use default");
-        defaultBtn.setTooltip(Tooltips.of("Build under the standard Appose location "
-                + "in your home directory."));
-        defaultBtn.setOnAction(e -> {
-            QpcatPreferences.setEnvBaseDir("");
-            refreshLocationLabel();
-        });
+        locationRow = ApposeEnvLocation.locationRow(
+                dialog,
+                QpcatPreferences::getEnvBaseDir,
+                QpcatPreferences::setEnvBaseDir,
+                this::refreshLocationLabel);
 
         variantCombo = new ComboBox<>();
         variantCombo.getItems().setAll(ComputeVariant.values());
@@ -110,8 +85,6 @@ public class SetupEnvironmentDialog {
             }
         });
 
-        HBox locationRow = new HBox(8, new Label("Install to:"), browseBtn, defaultBtn);
-        locationRow.setAlignment(Pos.CENTER_LEFT);
         HBox variantRow = new HBox(8, new Label("Compute:"), variantCombo);
         variantRow.setAlignment(Pos.CENTER_LEFT);
 
@@ -133,7 +106,7 @@ public class SetupEnvironmentDialog {
 
         VBox root = new VBox(12,
                 QpcatDocLinks.linkBar("setup.md", null),
-                statusLabel, locationRow, locationLabel, variantRow,
+                statusLabel, new Label("Install to:"), locationRow, locationLabel, variantRow,
                 progressBar, buttonBox);
         root.setPadding(new Insets(20));
         root.setPrefWidth(500);
@@ -149,7 +122,7 @@ public class SetupEnvironmentDialog {
                 QpcatPreferences.getEnvBaseDir(),
                 ComputeVariant.fromId(QpcatPreferences.getEnvVariant()).envName());
         boolean built = ApposeEnvLocation.isBuilt(dir);
-        locationLabel.setText(dir + (built ? "   [already built]" : ""));
+        locationLabel.setText("Environment folder: " + dir + (built ? "   [already built]" : ""));
     }
 
     private void startSetup() {
@@ -157,6 +130,7 @@ public class SetupEnvironmentDialog {
         // Locked once the download starts: changing either mid-build would leave
         // the staged manifest and the build target pointing at different places.
         variantCombo.setDisable(true);
+        locationRow.setDisable(true);
         progressBar.setProgress(-1);  // Indeterminate
         statusLabel.setText("Building Python environment...");
 

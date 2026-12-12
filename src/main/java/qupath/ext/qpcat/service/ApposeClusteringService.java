@@ -258,6 +258,47 @@ public class ApposeClusteringService {
     }
 
     /**
+     * Before a first build started outside the setup window (a script or batch run), asks the
+     * user where the environment goes and whether to download it now. Blocks until answered.
+     *
+     * @param buildLabel text of the button that builds, e.g. "Set up and run"
+     * @return true to go ahead: the environment is already built, there is no QuPath window
+     *     to ask in (headless), or the user agreed
+     */
+    public static boolean confirmFirstBuild(String buildLabel) {
+        if (isEnvironmentBuilt()) {
+            return true;
+        }
+        qupath.lib.gui.QuPathGUI gui = qupath.lib.gui.QuPathGUI.getInstance();
+        if (gui == null || gui.getStage() == null) {
+            logger.info("No QuPath window to ask in: building the Python environment at {} "
+                    + "(change it with QpcatPreferences.setEnvBaseDir before the run)",
+                    getEnvironmentPath());
+            return true;
+        }
+        java.util.concurrent.Callable<Boolean> ask = () -> ApposeEnvLocation.confirmFirstBuild(
+                gui.getStage(),
+                qupath.ext.qpcat.preferences.QpcatPreferences::getEnvBaseDir,
+                qupath.ext.qpcat.preferences.QpcatPreferences::setEnvBaseDir,
+                "about 1.5-2.5 GB",
+                buildLabel);
+        try {
+            if (javafx.application.Platform.isFxApplicationThread()) {
+                return ask.call();
+            }
+            var task = new java.util.concurrent.FutureTask<>(ask);
+            javafx.application.Platform.runLater(task);
+            return task.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (Exception e) {
+            logger.warn("Could not ask about the first environment build: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
      * Checks if the on-disk pixi.toml differs from the JAR-bundled version,
      * indicating the environment needs a rebuild (e.g., new dependencies were added).
      *
@@ -359,6 +400,7 @@ public class ApposeClusteringService {
                 if (configuredDir != null) {
                     Files.createDirectories(configuredDir);
                     builder.base(configuredDir.toFile());
+                    builder.env(ApposeEnvLocation.pixiCacheEnv(configuredDir));
                     logger.info("Building the environment at the configured location: {}",
                             configuredDir);
                 }

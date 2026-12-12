@@ -18,6 +18,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -185,5 +189,36 @@ class ApposeSupportTest {
         ApposeSupport.deleteDirectoryRecursively(dir);
         assertFalse(Files.exists(dir));
         ApposeSupport.deleteDirectoryRecursively(dir);
+    }
+
+    @Test
+    void theDefaultLocationLeavesPixisCacheAlone() {
+        Path envDir = ApposeEnvLocation.resolve("", "some-env");
+        assertNull(ApposeEnvLocation.pixiCacheDir(envDir));
+        assertTrue(ApposeEnvLocation.pixiCacheEnv(envDir).isEmpty());
+    }
+
+    @Test
+    void aChosenLocationKeepsPixisCacheBesideTheEnvironments() {
+        Path envDir = ApposeEnvLocation.resolve(tmp.toString(), "some-env");
+        Path cache = tmp.toAbsolutePath().normalize().resolve(ApposeEnvLocation.PIXI_CACHE_FOLDER);
+        assertEquals(cache, ApposeEnvLocation.pixiCacheDir(envDir));
+        assertEquals(
+                Map.of("PIXI_CACHE_DIR", cache.toString(), "RATTLER_CACHE_DIR", cache.toString()),
+                ApposeEnvLocation.pixiCacheEnv(envDir));
+    }
+
+    @Test
+    void pixiRunsWithTheCacheOfAChosenLocation() throws IOException {
+        Assumptions.assumeFalse(
+                System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("win"));
+        Path envDir = ApposeEnvLocation.resolve(tmp.toString(), "some-env");
+        Files.createDirectories(envDir);
+        Path fakePixi = tmp.resolve("fake-pixi.sh");
+        Files.writeString(fakePixi, "#!/bin/sh\necho \"cache=$PIXI_CACHE_DIR\"\n");
+        assertTrue(fakePixi.toFile().setExecutable(true));
+        List<String> lines = new ArrayList<>();
+        ApposeSupport.runPixiCommand(fakePixi, envDir, envDir.resolve("pixi.toml"), lines::add, "install");
+        assertEquals(List.of("cache=" + ApposeEnvLocation.pixiCacheDir(envDir)), lines);
     }
 }

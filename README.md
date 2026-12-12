@@ -628,7 +628,7 @@ QP-CAT manages its own isolated Python environment via [Appose](https://github.c
 
 See [Where the environment goes](documentation/setup.md#where-the-environment-goes).
 
-**The location is configurable** via **Edit > Preferences > QP-CAT: Python environment > Environment location** (or by setting it before the first download in the setup dialog). This is useful when the home directory is quota-limited, such as on HPC or managed desktops -- point it to scratch or project storage instead. Two separate environments (CPU and GPU variants) can coexist at the same base directory.
+**The location is configurable** via **Edit > Preferences > QP-CAT: Python environment > Environment location** (or before the first download, in the setup dialog or the "set up now?" question). With a chosen location, pixi's download cache goes in `pixi-cache` beside the environments. This is useful when the home directory is quota-limited, such as on HPC or managed desktops -- point it to scratch or project storage instead. Two separate environments (CPU and GPU variants) can coexist at the same base directory.
 
 ### Key Python Packages
 

@@ -73,6 +73,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); QP-
 
 ### Changed
 
+- **The environment location is offered before every first download.** A script or batch run
+  that would build the Python environment for the first time now asks first, showing where it
+  will go with **Change...** / **Use default** (headless runs build at the configured location
+  as before). **Open in VEST** asks the same before its first ~165 MB download, and the VEST
+  environment now follows the clustering environment's location instead of always going to the
+  home folder (its own location, if changed in that question, is kept separately, so it never
+  moves the clustering environment). With a chosen location, pixi's download cache goes in
+  `pixi-cache` beside the environments. The setup window uses the same location row as the other
+  Appose extensions.
+
 - **The GPU graph and Leiden now run as two processes, with NN-descent above 400,000 cells.**
   Based on the GPU pipeline benchmarked by Clement Cazorla (INSERM): the neighbor graph and
   Leiden each run in a fresh process, so the search's card memory is free before Leiden starts;

@@ -13,6 +13,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import qupath.ext.qpcat.model.ClusteringConfig.EmbeddingMethod;
 import qupath.ext.qpcat.model.ClusteringConfig.Normalization;
+import qupath.ext.qpcat.preferences.QpcatPreferences;
+import qupath.ext.qpcat.service.ApposeEnvLocation;
 import qupath.ext.qpcat.service.StratifiedSample;
 import qupath.ext.qpcat.service.VestExporter;
 import qupath.ext.qpcat.service.VestLauncher;
@@ -327,6 +329,15 @@ public final class VestExportDialog {
         if (choice.isPresent() && choice.get() == openFolder) {
             openFolderAsync(res.outputDir);
         } else if (choice.isPresent() && choice.get() == openVest) {
+            if (!VestLauncher.isEnvBuilt()
+                    && !ApposeEnvLocation.confirmFirstBuild(
+                            qupath.getStage(),
+                            QpcatPreferences::getVestEnvBaseDir,
+                            QpcatPreferences::setVestEnvBaseDir,
+                            "about 165 MB for the VEST viewer",
+                            "Set up and open")) {
+                return;
+            }
             launchVestAsync(res.outputDir);
         }
     }

@@ -328,7 +328,9 @@ Two ways, from the "export complete" dialog:
   (`qpcat-vest`: Flask + pandas + VEST, a one-time ~165 MB download) and then starts VEST on
   the bundle. VEST **opens your browser automatically**. The environment is kept separate
   from the clustering environment on purpose, so VEST's pandas/numpy can never conflict with
-  the scanpy/squidpy stack. Only one VEST viewer runs at a time; stop it with
+  the scanpy/squidpy stack. Before the first download QP-CAT asks where to put it (by
+  default beside the clustering environment); with a chosen folder, pixi's download cache
+  goes in `pixi-cache` beside it. Only one VEST viewer runs at a time; stop it with
   **Extensions > QP-CAT > Export > Stop VEST viewer** (it is also stopped automatically when you quit
   QuPath).
 - **Open folder** -- open the export folder only; run VEST yourself with

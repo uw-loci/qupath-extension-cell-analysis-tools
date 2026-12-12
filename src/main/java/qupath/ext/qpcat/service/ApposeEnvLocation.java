@@ -1,9 +1,27 @@
 package qupath.ext.qpcat.service;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.stage.DirectoryChooser;
+import javafx.stage.Modality;
+import javafx.stage.Window;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import qupath.fx.dialogs.Dialogs;
@@ -70,6 +88,132 @@ public final class ApposeEnvLocation {
             return Path.of(baseDirPreference.strip(), envName);
         }
         return Path.of(System.getProperty("user.home"), ".local", "share", "appose", envName);
+    }
+
+    /** Folder, beside the environments, that holds pixi's download cache when a location is chosen. */
+    public static final String PIXI_CACHE_FOLDER = "pixi-cache";
+
+    /**
+     * Where pixi should keep its download cache for the environment at {@code envDir}.
+     *
+     * @param envDir an environment directory, as {@link #resolve} returns it
+     * @return {@code <base>/pixi-cache} when the environment is outside the default location, or
+     *     null to leave pixi's own cache (in the home folder) for the default location
+     */
+    public static Path pixiCacheDir(Path envDir) {
+        if (envDir == null) {
+            return null;
+        }
+        Path base = envDir.toAbsolutePath().normalize().getParent();
+        Path defaultBase = resolve(null, "x").toAbsolutePath().normalize().getParent();
+        if (base == null || base.equals(defaultBase)) {
+            return null;
+        }
+        return base.resolve(PIXI_CACHE_FOLDER);
+    }
+
+    /**
+     * Environment variables that point pixi's download cache at {@link #pixiCacheDir}.
+     *
+     * @param envDir an environment directory
+     * @return {@code PIXI_CACHE_DIR} and {@code RATTLER_CACHE_DIR}, or an empty map for the default location
+     */
+    public static Map<String, String> pixiCacheEnv(Path envDir) {
+        Path cache = pixiCacheDir(envDir);
+        if (cache == null) {
+            return Map.of();
+        }
+        return Map.of("PIXI_CACHE_DIR", cache.toString(), "RATTLER_CACHE_DIR", cache.toString());
+    }
+
+    /**
+     * A row showing the folder environments are built in, with Change... and Use default. Call on the
+     * FX thread.
+     *
+     * @param owner window that owns the folder chooser
+     * @param getBase reads the location preference (blank = default)
+     * @param setBase writes the location preference (blank = default)
+     * @param onChange runs after the location changes; may be null
+     * @return the row
+     */
+    public static Node locationRow(
+            Window owner, Supplier<String> getBase, Consumer<String> setBase, Runnable onChange) {
+        Label path = new Label();
+        path.setWrapText(true);
+        path.setStyle("-fx-font-family: monospace;");
+        Runnable refresh = () -> {
+            String base = getBase.get();
+            path.setText(resolve(base, "x").getParent().toString());
+            path.setTooltip(new Tooltip(
+                    base == null || base.isBlank()
+                            ? "The default location, in your home folder."
+                            : "Chosen location. pixi's download cache goes beside it, in " + PIXI_CACHE_FOLDER + "."));
+        };
+        refresh.run();
+        Button change = new Button("Change...");
+        change.setTooltip(new Tooltip("Choose the folder to build in, e.g. a larger or shared disk."));
+        change.setOnAction(e -> {
+            DirectoryChooser chooser = new DirectoryChooser();
+            chooser.setTitle(TITLE + " - Python environment location");
+            String current = getBase.get();
+            File start = current != null && !current.isBlank() ? new File(current.strip()) : null;
+            if (start != null && start.isDirectory()) {
+                chooser.setInitialDirectory(start);
+            }
+            File chosen = chooser.showDialog(owner);
+            if (chosen != null) {
+                setBase.accept(chosen.getAbsolutePath());
+                logger.info("{} Python environment location set to {}", TITLE, chosen.getAbsolutePath());
+                refresh.run();
+                if (onChange != null) {
+                    onChange.run();
+                }
+            }
+        });
+        Button useDefault = new Button("Use default");
+        useDefault.setTooltip(new Tooltip("Build in the default location, in your home folder."));
+        useDefault.setOnAction(e -> {
+            setBase.accept("");
+            refresh.run();
+            if (onChange != null) {
+                onChange.run();
+            }
+        });
+        HBox buttons = new HBox(6, change, useDefault);
+        buttons.setAlignment(Pos.CENTER_LEFT);
+        return new VBox(4, path, buttons);
+    }
+
+    /**
+     * Asks before a first build started from outside the setup window, showing where the
+     * environment will go and letting the user change it. Call on the FX thread.
+     *
+     * @param owner owning window
+     * @param getBase reads the location preference
+     * @param setBase writes the location preference
+     * @param sizeText what the build downloads, e.g. "about 700 MB"
+     * @param buildLabel text of the button that builds, e.g. "Set up and run"
+     * @return true to build now
+     */
+    public static boolean confirmFirstBuild(
+            Window owner, Supplier<String> getBase, Consumer<String> setBase, String sizeText, String buildLabel) {
+        Label intro = new Label(TITLE + " needs its Python environment, which is not set up yet. Setting it up "
+                + "downloads " + sizeText + " (several minutes, once) into a folder inside:");
+        intro.setWrapText(true);
+        Label shared = new Label("On a shared or managed computer, choose a folder with space that is not "
+                + "cleared, such as a data disk.");
+        shared.setWrapText(true);
+        VBox content = new VBox(8, intro, locationRow(owner, getBase, setBase, null), shared);
+        content.setPadding(new Insets(4, 0, 0, 0));
+        content.setPrefWidth(520);
+        ButtonType build = new ButtonType(buildLabel, ButtonBar.ButtonData.OK_DONE);
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "", build, ButtonType.CANCEL);
+        alert.initOwner(owner);
+        alert.initModality(Modality.WINDOW_MODAL);
+        alert.setTitle(TITLE + " - Python environment setup");
+        alert.setHeaderText(null);
+        alert.getDialogPane().setContent(content);
+        return alert.showAndWait().map(b -> b == build).orElse(false);
     }
 
     /** Is an environment actually built at this path (as opposed to an empty dir)? */

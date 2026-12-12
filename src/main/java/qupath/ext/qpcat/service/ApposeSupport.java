@@ -318,7 +318,8 @@ public final class ApposeSupport {
 
     /**
      * Runs {@code pixi <args> --manifest-path <manifest>} in {@code workDir},
-     * streaming every output line to {@code lineSink}.
+     * streaming every output line to {@code lineSink}. Outside the default location, pixi keeps its
+     * download cache in {@link ApposeEnvLocation#pixiCacheDir} of {@code workDir}.
      *
      * @param lineSink receives each line of combined stdout and stderr; null logs at INFO
      * @throws IOException if pixi cannot be started or exits non-zero (the message carries the output)
@@ -337,6 +338,7 @@ public final class ApposeSupport {
         logger.info("Running: {}", command);
         ProcessBuilder pb = new ProcessBuilder(command);
         pb.directory(workDir.toFile());
+        pb.environment().putAll(ApposeEnvLocation.pixiCacheEnv(workDir));
         pb.redirectErrorStream(true);
         Process process = pb.start();
 

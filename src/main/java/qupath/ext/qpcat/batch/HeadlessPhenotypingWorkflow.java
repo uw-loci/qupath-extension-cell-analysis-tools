@@ -106,6 +106,10 @@ public final class HeadlessPhenotypingWorkflow {
         // `QuPath script`, so start the worker on demand.
         ApposeClusteringService service = ApposeClusteringService.getInstance();
         if (!service.isAvailable()) {
+            if (!ApposeClusteringService.confirmFirstBuild("Set up and run")) {
+                throw new IOException("The QP-CAT Python environment is not set up, and setting it up "
+                        + "was canceled. Use Extensions > QP-CAT > Setup & help > Set up analysis environment, then run again.");
+            }
             if (progress != null) progress.accept("Initializing QPCAT service...");
             service.initialize(progress);
         }
