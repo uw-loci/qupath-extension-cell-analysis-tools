@@ -1,7 +1,7 @@
 # A stand-in for Appose's python_worker that speaks just enough of the line
 # protocol to exercise ApposeTaskRunner without a pixi environment.
 #
-# Behaviour is chosen by a "#fake: <mode>" line in the task script:
+# Behaviour is chosen by a "#fake: <mode>" comment in the task script:
 #   complete         LAUNCH, UPDATE, COMPLETION with outputs {ok, pid, echo}
 #   die-first        when the process was started with --stale, its first task
 #                    fails with "thread death" before any LAUNCH and later
@@ -10,12 +10,21 @@
 #   die-always       every task fails with "thread death" before any LAUNCH
 #   update-then-die  LAUNCH, UPDATE, then "thread death" (Python had started)
 #   fail             LAUNCH, then FAILURE "boom"
+#   silent-then-die  LAUNCH, no UPDATE of the script's own, then "thread death"
+#                    (a script that never calls task.update dies part-way)
+#
+# The worker does not execute the script. To stand in for the start marker the
+# runner puts in front of every script, it sends one UPDATE carrying the marker
+# after LAUNCH whenever the submitted script begins with the marker statement.
 #
 # COPIED BETWEEN REPOS together with ApposeTaskRunnerTest; see
 # tools/check_appose_copies.py.
 import json
 import os
 import sys
+
+START_MARKER = "__appose_task_started__"
+MARKER_STATEMENT = 'task.update("' + START_MARKER + '")'
 
 stale = "--stale" in sys.argv[1:]
 died = False
@@ -38,8 +47,8 @@ for raw in sys.stdin:
     script = request.get("script") or ""
     mode = "complete"
     for script_line in script.splitlines():
-        if script_line.startswith("#fake:"):
-            mode = script_line[len("#fake:") :].strip()
+        if "#fake:" in script_line:
+            mode = script_line.split("#fake:", 1)[1].strip()
 
     if mode == "die-first" and stale and not died:
         died = True
@@ -50,6 +59,11 @@ for raw in sys.stdin:
         continue
 
     respond(uuid, "LAUNCH")
+    if script.startswith(MARKER_STATEMENT):
+        respond(uuid, "UPDATE", message=START_MARKER)
+    if mode == "silent-then-die":
+        respond(uuid, "FAILURE", error="thread death")
+        continue
     if mode == "update-then-die":
         respond(uuid, "UPDATE", message="started", current=1, maximum=2)
         respond(uuid, "FAILURE", error="thread death")

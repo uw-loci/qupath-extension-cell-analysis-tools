@@ -176,6 +176,81 @@ class ApposeTaskRunnerTest {
     }
 
     @Test
+    void threadDeathMidRunOfAScriptThatSendsNoUpdateIsNotRetried() {
+        IOException e = assertThrows(IOException.class, () -> run("silent-then-die", null));
+        assertTrue(e.getMessage().contains("thread death"), e.getMessage());
+        assertEquals(0, workers.replacements);
+        assertEquals(1, workers.spawned.size());
+    }
+
+    @Test
+    void theStartMarkerIsNotDeliveredToTheListener() throws IOException {
+        List<String> updates = new ArrayList<>();
+        ApposeTaskRunner.Options options = new ApposeTaskRunner.Options().listener(event -> {
+            if (event.responseType == ResponseType.UPDATE) {
+                updates.add(event.message);
+            }
+        });
+        Task task = run("complete", options);
+        assertEquals(TaskStatus.COMPLETE, task.status);
+        assertEquals(List.of("working"), updates);
+    }
+
+    @Test
+    void theStartMarkerSharesTheFirstLineWhenThatIsSafe() {
+        String marker = "task.update(\"" + ApposeTaskRunner.START_MARKER + "\")";
+        assertEquals(marker + "; \"\"\"Doc.\"\"\"\nx = 1\n", ApposeTaskRunner.withStartMarker("\"\"\"Doc.\"\"\"\nx = 1\n"));
+        assertEquals(marker + "; # note\nx = 1\n", ApposeTaskRunner.withStartMarker("# note\nx = 1\n"));
+        assertEquals(marker + "; import os\n", ApposeTaskRunner.withStartMarker("import os\n"));
+        assertEquals(marker + "\nx = 1\n", ApposeTaskRunner.withStartMarker("\nx = 1\n"));
+        assertEquals(marker + "\nif x:\n    y = 1\n", ApposeTaskRunner.withStartMarker("if x:\n    y = 1\n"));
+        assertEquals(marker, ApposeTaskRunner.withStartMarker(null));
+        String future = "\"\"\"Doc.\"\"\"\nfrom __future__ import annotations\nx = 1\n";
+        assertEquals(future, ApposeTaskRunner.withStartMarker(future));
+    }
+
+    /**
+     * Asks the system python3 to parse each marked script, and compares the
+     * line number of its last statement with the unmarked script's.
+     */
+    @Test
+    void markedScriptsParseAndKeepTheirLineNumbers() throws IOException, InterruptedException {
+        Map<String, Integer> shiftByScript = new java.util.LinkedHashMap<>();
+        shiftByScript.put("\"\"\"Doc\nover two lines.\"\"\"\nimport os\nx = 1\n", 0);
+        shiftByScript.put("# comment\nx = 1\n{'a': x}\n", 0);
+        shiftByScript.put("import os\nx = 1\n", 0);
+        shiftByScript.put("from os import (\n    path,\n)\nx = 1\n", 0);
+        shiftByScript.put("\n\nx = 1\n", 0);
+        shiftByScript.put("def f():\n    return 1\nf()\n", 1);
+        shiftByScript.put("@staticmethod\ndef f():\n    return 1\nx = 2\n", 1);
+        shiftByScript.put("task.outputs['ok'] = 1\n", 1);
+        shiftByScript.put("\"\"\"Doc.\"\"\"\nfrom __future__ import annotations\nx = 1\n", 0);
+        for (Map.Entry<String, Integer> entry : shiftByScript.entrySet()) {
+            String script = entry.getKey();
+            int before = lastStatementLine(script);
+            int after = lastStatementLine(ApposeTaskRunner.withStartMarker(script));
+            assertEquals(before + entry.getValue(), after, script);
+        }
+        assertEquals(1, lastStatementLine(ApposeTaskRunner.withStartMarker("")));
+    }
+
+    private int lastStatementLine(String script) throws IOException, InterruptedException {
+        Path file = Files.createTempFile(tmp, "script", ".py");
+        Files.writeString(file, script);
+        Process p = new ProcessBuilder(
+                        "python3",
+                        "-I",
+                        "-c",
+                        "import ast, sys; print(ast.parse(open(sys.argv[1], encoding='utf-8').read()).body[-1].lineno)",
+                        file.toString())
+                .redirectErrorStream(true)
+                .start();
+        String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
+        assertEquals(0, p.waitFor(), "python3 could not parse:\n" + script + "\n" + out);
+        return Integer.parseInt(out);
+    }
+
+    @Test
     void anOrdinaryFailureIsNotRetried() {
         IOException e = assertThrows(IOException.class, () -> run("fail", null));
         assertTrue(e.getMessage().contains("boom"), e.getMessage());
