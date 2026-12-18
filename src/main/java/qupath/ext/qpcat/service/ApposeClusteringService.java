@@ -60,25 +60,8 @@ public class ApposeClusteringService {
      * question is asked once; declining means keep, not ask again next launch.
      */
     private void offerPreviousEnvCleanup() {
-        final Path current = getEnvironmentPath();
-        final String previous = qupath.ext.qpcat.preferences.QpcatPreferences.getEnvLastBuiltDir();
-        qupath.ext.qpcat.preferences.QpcatPreferences.setEnvLastBuiltDir(current.toString());
-        if (previous == null || previous.isBlank() || previous.equals(current.toString())) {
-            return;
-        }
-        try {
-            javafx.application.Platform.runLater(() -> {
-                try {
-                    ApposeEnvLocation.promptCleanup(Path.of(previous), current);
-                } catch (Exception e) {
-                    logger.warn("Previous-environment cleanup prompt failed: {}", e.getMessage());
-                }
-            });
-        } catch (IllegalStateException e) {
-            // No FX toolkit (headless / batch): nothing to prompt with. The old
-            // directory simply stays, which is the safe outcome.
-            logger.info("Previous environment at {} left in place (no UI available)", previous);
-        }
+        ApposeEnvLocation.offerPreviousCleanup(
+                getEnvironmentPath(), qupath.ext.qpcat.preferences.QpcatPreferences::getEnvLastBuiltDir, qupath.ext.qpcat.preferences.QpcatPreferences::setEnvLastBuiltDir);
     }
 
     /**

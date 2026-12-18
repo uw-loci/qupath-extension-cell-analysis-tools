@@ -262,6 +262,48 @@ public final class ApposeEnvLocation {
         return deleteRecursively(oldDir);
     }
 
+    /**
+     * After a VERIFIED build, offers to remove the environment this one replaced.
+     *
+     * <p>Records {@code current} as the last built location whatever the answer:
+     * the question is asked once, and declining means keep. The prompt is shown
+     * later on the FX thread and never blocks the caller; with no UI the old
+     * directory is left alone.
+     *
+     * @param current      the environment that was just built and verified
+     * @param lastBuilt    reads the extension's "last built location" preference
+     * @param setLastBuilt writes that preference
+     */
+    public static void offerPreviousCleanup(Path current, Supplier<String> lastBuilt, Consumer<String> setLastBuilt) {
+        offerPreviousCleanup(current, lastBuilt, setLastBuilt, javafx.application.Platform::runLater);
+    }
+
+    /**
+     * {@link #offerPreviousCleanup(Path, Supplier, Consumer)} with the FX scheduler given.
+     *
+     * @param fxScheduler runs the prompt on the FX thread; throws
+     *                    {@link IllegalStateException} when there is no UI
+     */
+    static void offerPreviousCleanup(
+            Path current, Supplier<String> lastBuilt, Consumer<String> setLastBuilt, Consumer<Runnable> fxScheduler) {
+        final String previous = lastBuilt.get();
+        setLastBuilt.accept(current.toString());
+        if (previous == null || previous.isBlank() || previous.equals(current.toString())) {
+            return;
+        }
+        try {
+            fxScheduler.accept(() -> {
+                try {
+                    promptCleanup(Path.of(previous), current);
+                } catch (Exception e) {
+                    logger.warn("Previous-environment cleanup prompt failed: {}", e.getMessage());
+                }
+            });
+        } catch (IllegalStateException e) {
+            logger.info("Previous environment at {} left in place (no UI available)", previous);
+        }
+    }
+
     /** Total size of a directory tree, or 0 if it cannot be measured. */
     public static long sizeOf(Path dir) {
         try (var walk = Files.walk(dir)) {

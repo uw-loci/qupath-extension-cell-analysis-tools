@@ -101,11 +101,10 @@ class ApposeEnvLocationTest {
         // Without recording the old path, changing the preference loses it and
         // nothing can know which directory was superseded.
         assertThat(body).contains("setEnvLastBuiltDir");
-        assertThat(body)
-                .as("the record must update whether or not the user deletes -- the question "
-                        + "is asked once, and declining means keep, not ask again every launch")
-                .satisfies(b -> assertThat(b.indexOf("setEnvLastBuiltDir"))
-                        .isLessThan(b.indexOf("promptCleanup")));
+        // The service hands the record and the question to the shared helper. That the
+        // record updates whether or not the user deletes (asked once; declining means
+        // keep) is tested on the helper itself, in ApposeEnvCleanupOfferTest.
+        assertThat(body).contains("ApposeEnvLocation.offerPreviousCleanup(");
     }
 
     @Test
