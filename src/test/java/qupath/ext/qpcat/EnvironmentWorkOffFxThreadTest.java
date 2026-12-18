@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class EnvironmentWorkOffFxThreadTest {
 
     private static String body(String file, String signature) throws IOException {
-        String src = Files.readString(Path.of(file));
+        String src = Files.readString(Path.of(file)).replace("\r\n", "\n");
         int at = src.indexOf(signature);
         assertTrue(at >= 0, signature + " not found in " + file);
         return src.substring(at, src.indexOf("\n    }\n", at));
