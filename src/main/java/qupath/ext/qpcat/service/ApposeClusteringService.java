@@ -612,7 +612,7 @@ public class ApposeClusteringService {
         String initScript = "import numpy\n"
                 + loadScript("init_services.py") + "\n"
                 + loadScript("model_utils.py");
-        fresh.init(initScript);
+        fresh.init(ApposeHostWatcher.withHostWatcher(initScript, "QPCAT"));
         pythonService = fresh;
 
         // Register the importable modules in the persistent worker. Task

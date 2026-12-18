@@ -243,6 +243,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); QP-
 
 ### Fixed
 
+- **The Python worker watches QuPath itself, so it can exit when QuPath is force-killed.** The worker watched
+  its parent process, which is the pixi launcher and not QuPath, checked every 3 seconds and could
+  leave without a word. It now watches the QuPath process itself (with a check against a reused
+  process ID), checks every second, and writes `QPCAT WORKER EXIT: host process N is gone` as its
+  last line. Not yet checked on Windows with a force-killed QuPath.
+
 - **Cancel in Cellular Neighborhoods is reported as a cancel.** Pressing Cancel while the
   Python step was running ended with "Cellular-neighborhood analysis failed: ... Task canceled"
   and an error entry in the operation log. It now ends with "Canceled -- no labels were
