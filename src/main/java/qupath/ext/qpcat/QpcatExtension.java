@@ -66,9 +66,9 @@ import qupath.ext.qpcat.ui.UserErrors;
  * Provides Python-powered clustering and phenotyping for highly multiplexed
  * imaging data using an embedded Python environment via Appose.
  */
-public class SetupQPCAT implements QuPathExtension, GitHubProject {
+public class QpcatExtension implements QuPathExtension, GitHubProject {
 
-    private static final Logger logger = LoggerFactory.getLogger(SetupQPCAT.class);
+    private static final Logger logger = LoggerFactory.getLogger(QpcatExtension.class);
 
     private static final ResourceBundle res = ResourceBundle.getBundle("qupath.ext.qpcat.ui.strings");
     private static final String EXTENSION_NAME = res.getString("name");
@@ -103,7 +103,7 @@ public class SetupQPCAT implements QuPathExtension, GitHubProject {
      * extension at another version instead. Unpackaged IDE/dev runs are skipped.
      */
     private void watchForInSessionUpdate(QuPathGUI qupath) {
-        String current = GeneralTools.getPackageVersion(SetupQPCAT.class);
+        String current = GeneralTools.getPackageVersion(QpcatExtension.class);
         if (current == null || current.isBlank() || "dev".equals(current)) {
             return;
         }
@@ -164,7 +164,7 @@ public class SetupQPCAT implements QuPathExtension, GitHubProject {
 
     /** @return the version packaged in {@code jar} if it holds this extension, else null */
     private static String versionOfThisExtensionIn(java.nio.file.Path jar) throws java.io.IOException {
-        String entry = SetupQPCAT.class.getName().replace('.', '/') + ".class";
+        String entry = QpcatExtension.class.getName().replace('.', '/') + ".class";
         try (java.util.jar.JarFile file = new java.util.jar.JarFile(jar.toFile())) {
             if (file.getEntry(entry) == null) {
                 return null;
@@ -775,7 +775,7 @@ public class SetupQPCAT implements QuPathExtension, GitHubProject {
         StringBuilder sb = new StringBuilder();
         sb.append("=== QuPath / Extension ===\n");
         sb.append("QuPath version: ").append(GeneralTools.getVersion()).append("\n");
-        String extVersion = GeneralTools.getPackageVersion(SetupQPCAT.class);
+        String extVersion = GeneralTools.getPackageVersion(QpcatExtension.class);
         sb.append("Extension: ").append(EXTENSION_NAME)
                 .append(extVersion != null ? " v" + extVersion : "").append("\n");
         qupath.ext.qpcat.model.ComputeVariant variant =

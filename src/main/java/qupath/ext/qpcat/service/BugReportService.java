@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import qupath.ext.qpcat.SetupQPCAT;
+import qupath.ext.qpcat.QpcatExtension;
 import qupath.lib.common.GeneralTools;
 
 /**
@@ -146,7 +146,7 @@ public class BugReportService {
 
     /** Extension version from the JAR manifest, or "dev" from an IDE. */
     public static String getExtensionVersion() {
-        String v = GeneralTools.getPackageVersion(SetupQPCAT.class);
+        String v = GeneralTools.getPackageVersion(QpcatExtension.class);
         return v != null ? v : "dev";
     }
 

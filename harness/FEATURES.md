@@ -1,7 +1,7 @@
 # QP-CAT feature map
 
 Read on 2026-12-01 (re-checked 2026-12-09: no later commit touches the menu, labels, dialogs or scripting classes) from the working tree at version `0.26.0-dev.8` (`build.gradle.kts`):
-the menu built in `SetupQPCAT.addMenuItem`, its labels in
+the menu built in `QpcatExtension.addMenuItem`, its labels in
 `src/main/resources/qupath/ext/qpcat/ui/strings.properties`, the buttons that open their own
 windows in `ui/`, the preference categories in `QpcatPreferences`, and the public static
 methods in `scripting/`. The menu tree in `documentation/README.md` ("The menu") matches the
@@ -34,7 +34,7 @@ at the end are the last recorded passes in `harness/README.md`.
 
 | # | Feature | Driven by | Proof | Status | Gaps / notes |
 |---|---|---|---|---|---|
-| F4 | Quick clustering presets > Quick Leiden (auto), Quick KMeans (k=10), Quick HDBSCAN (auto), Quick Delaunay (Leiden + Delaunay smoothing), Quick Delaunay (custom)... | -- | -- | uncovered | One code path (`SetupQPCAT.runQuickCluster`) with preset parameters. The Delaunay presets read `qpcat.spatial.*` preferences; nothing checks that they do. |
+| F4 | Quick clustering presets > Quick Leiden (auto), Quick KMeans (k=10), Quick HDBSCAN (auto), Quick Delaunay (Leiden + Delaunay smoothing), Quick Delaunay (custom)... | -- | -- | uncovered | One code path (`QpcatExtension.runQuickCluster`) with preset parameters. The Delaunay presets read `qpcat.spatial.*` preferences; nothing checks that they do. |
 | F5 | Map cells in 2D (UMAP / PCA / t-SNE)... | -- | -- | uncovered | Manual queue, Windows: "UMAP on the GPU from the Windows QuPath (WSL2) and the dialog tick". |
 | F6 | Plot & gate cells (2D)... | `QpcatExportAndGateScenario` (calls `GateStore`, `GateApplier`); FX tests `GateInteractionTest`, `GateReplayTest` (real panel, synthetic clicks) | A CD3/CD8 quadrant gate holds 471 cells, saves, reloads, selects the same cells, is refused on a different Y measurement; assigning a class reaches all 471 across 3 images, confirmed by re-reading the project from disk | covered | `PlotAndGateDialog` itself is never opened by a scenario. |
 | F7 | Find cellular neighborhoods (spatial niches)... | -- | -- | uncovered | Records a workflow step; nothing reads it. Manual queue: "CN neighbour search with n_jobs=-1 inside the real Appose worker" (waits on an Appose update). |

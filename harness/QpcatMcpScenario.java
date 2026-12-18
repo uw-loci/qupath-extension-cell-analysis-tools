@@ -76,7 +76,7 @@ public final class QpcatMcpScenario {
         Project<BufferedImage> project = ProjectIO.loadProject(
                 projectDir.resolve("project.qpproj").toFile(), BufferedImage.class);
         onFx(() -> { qupath.setProject(project); return null; });
-        OperationLogger.getInstance().setProject(project);   // SetupQPCAT does this at install
+        OperationLogger.getInstance().setProject(project);   // QpcatExtension does this at install
         note("project " + projectDir);
 
         if (policyDisabled) {
@@ -99,7 +99,7 @@ public final class QpcatMcpScenario {
         McpServerController controller = McpServerController.getInstance();
         check(!McpServerController.isDisabledByPolicy(), "policy switch is off in this JVM",
                 "policy switch unexpectedly on");
-        // SetupQPCAT does this once at install; here the scenario stands in for it.
+        // QpcatExtension does this once at install; here the scenario stands in for it.
         onFx(() -> { controller.bindToProject(qupath); return null; });
         controller.start();
         if (controller.isRunning() && controller.getToken() != null) {

@@ -89,7 +89,7 @@ class McpPackageLintTest {
                 "ui", "ClusteringDialog.java"));
         assertThat(dialog).contains("\"" + McpExplainerTools.EXPLAINER_TAB_TITLE + "\"");
         String setup = Files.readString(Path.of("src", "main", "java", "qupath", "ext", "qpcat",
-                "SetupQPCAT.java"));
+                "QpcatExtension.java"));
         assertThat(setup).contains("\"View Past Results...\"");
         String strings = Files.readString(Path.of("src", "main", "resources", "qupath", "ext", "qpcat",
                 "ui", "strings.properties"));

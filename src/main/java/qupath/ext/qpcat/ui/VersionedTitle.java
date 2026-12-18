@@ -1,6 +1,6 @@
 package qupath.ext.qpcat.ui;
 
-import qupath.ext.qpcat.SetupQPCAT;
+import qupath.ext.qpcat.QpcatExtension;
 import qupath.lib.common.GeneralTools;
 
 /**
@@ -10,7 +10,7 @@ import qupath.lib.common.GeneralTools;
  */
 public final class VersionedTitle {
 
-    private static final String VERSION = GeneralTools.getPackageVersion(SetupQPCAT.class);
+    private static final String VERSION = GeneralTools.getPackageVersion(QpcatExtension.class);
 
     private VersionedTitle() {}
 

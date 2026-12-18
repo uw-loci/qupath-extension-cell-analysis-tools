@@ -765,7 +765,7 @@ A partial map of the main classes and scripts; to build, see [Building from Sour
 
 ```
 src/main/java/qupath/ext/qpcat/
-  SetupQPCAT.java                 Extension entry point and menu registration
+  QpcatExtension.java                 Extension entry point and menu registration
   controller/
     ClusteringWorkflow.java       Orchestrates all analysis operations
   model/
