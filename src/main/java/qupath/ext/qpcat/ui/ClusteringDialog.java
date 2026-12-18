@@ -24,6 +24,7 @@ import javafx.util.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import qupath.ext.qpcat.controller.ClusteringWorkflow;
+import qupath.ext.qpcat.model.JobOutcome;
 import qupath.ext.qpcat.model.FoldChanges;
 import qupath.ext.qpcat.model.GateSet;
 import qupath.ext.qpcat.model.ChooseKResult;
@@ -4524,7 +4525,7 @@ public class ClusteringDialog {
         progressBar.setProgress(-1);  // Indeterminate overall hint
         phasePane.configure(expectedPhases(config));
 
-        Thread clusterThread = new Thread(() -> {
+        Runnable clusterWork = () -> {
             try {
                 ClusteringWorkflow workflow = new ClusteringWorkflow(qupath);
                 activeWorkflow = workflow;
@@ -4716,9 +4717,20 @@ public class ClusteringDialog {
                             "Clustering failed: " + e.getMessage());
                 });
             }
-        }, "QPCAT-Run");
-        clusterThread.setDaemon(true);
-        clusterThread.start();
+        };
+        // The handlers above report an Exception themselves. BackgroundJob covers what they
+        // cannot: an Error, or a failure inside one of them, still ends the run in the dialog.
+        BackgroundJob.start("QPCAT-Run", logger, () -> {
+            clusterWork.run();
+            return JobOutcome.ok();
+        }, outcome -> {
+            if (outcome.status() != JobOutcome.Status.FAILED) return;
+            progressBar.setProgress(0);
+            setRunActive(false);
+            activeWorkflow = null;
+            statusLabel.setText("Error: " + outcome.reason());
+            UserErrors.notify(logger, "QPCAT", "Clustering failed: " + outcome.reason());
+        });
     }
 
     /**
