@@ -22,20 +22,35 @@ import time
 
 _logger = logging.getLogger("appose.host_watcher")
 
-POLL_SECONDS = 1.0
+POLL_S = 1.0
 
 
 def _create_time_win32(pid):
-    """Process creation time on Windows, or None when there is no such process."""
+    """Creation time of a RUNNING process on Windows; None when it is not running.
+
+    None when there is no such process or it has exited; 0 when it is running
+    but its times cannot be read. A process that has
+    exited keeps its PID and its times for as long as anything holds a handle
+    to it, so OpenProcess succeeding is not proof of life; the exit code is.
+    """
     import ctypes
     from ctypes import wintypes
 
-    kernel32 = ctypes.windll.kernel32
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    STILL_ACTIVE = 259
     handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
     if not handle:
         return None
     try:
+        exit_code = wintypes.DWORD()
+        if kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)) and exit_code.value != STILL_ACTIVE:
+            return None
         creation = wintypes.FILETIME()
         exit_t = wintypes.FILETIME()
         kern = wintypes.FILETIME()
@@ -49,7 +64,7 @@ def _create_time_win32(pid):
         )
         if ok:
             return (creation.dwHighDateTime << 32) | creation.dwLowDateTime
-        return None
+        return 0
     finally:
         kernel32.CloseHandle(handle)
 
@@ -72,7 +87,7 @@ def _create_time_linux(pid):
 def create_time(pid):
     """Process creation time on this platform, or None when it cannot be read."""
     if sys.platform == "win32":
-        return _create_time_win32(pid)
+        return _create_time_win32(pid) or None
     if sys.platform.startswith("linux"):
         return _create_time_linux(pid)
     return None
@@ -88,7 +103,9 @@ def host_alive(pid, expected_create_time=None):
         current = _create_time_win32(pid)
         if current is None:
             return False
-        return expected_create_time is None or current == expected_create_time
+        if current == 0 or expected_create_time is None:
+            return True
+        return current == expected_create_time
     try:
         os.kill(pid, 0)
     except PermissionError:
@@ -123,7 +140,7 @@ def _watch(host_pid):
         started if started is not None else "unavailable",
     )
     while True:
-        time.sleep(POLL_SECONDS)
+        time.sleep(POLL_S)
         try:
             alive = host_alive(host_pid, started)
         except Exception as e:
