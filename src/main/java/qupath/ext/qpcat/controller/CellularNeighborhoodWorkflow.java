@@ -286,19 +286,16 @@ public class CellularNeighborhoodWorkflow {
         }
         final Path heatmapDirFinal = heatmapDir;
 
-        Map<String, Object> resultMap;
-        try {
-            resultMap = ApposeClusteringService.withExtensionClassLoader(() ->
-                    executeTask(detections, typeLabels, classNames, window.kNeighbors(),
-                            nNeighborhoods, seed, generateHeatmap, heatmapDirFinal,
-                            window.radiusMode(), window.radiusMicrons(),
-                            window.radiusMode() ? new double[]{pxUm} : null,
-                            areaLevels, imageNameOf(imageData), imageData.getHierarchy(),
-                            progress));
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("Cellular-neighborhood analysis failed: " + e.getMessage(), e);
+        Map<String, Object> resultMap = taskResultOrNullWhenCanceled(() ->
+                executeTask(detections, typeLabels, classNames, window.kNeighbors(),
+                        nNeighborhoods, seed, generateHeatmap, heatmapDirFinal,
+                        window.radiusMode(), window.radiusMicrons(),
+                        window.radiusMode() ? new double[]{pxUm} : null,
+                        areaLevels, imageNameOf(imageData), imageData.getHierarchy(),
+                        progress));
+        if (resultMap == null) {
+            report(progress, "Canceled -- no labels were applied.");
+            return new CnResult(false, 0, nCells, "{}", "", runId, paramsHash);
         }
 
         int[] cnLabels = (int[]) resultMap.get("labels");
@@ -588,18 +585,16 @@ public class CellularNeighborhoodWorkflow {
 
         final int[] groupLabelsF = groupLabels;
         final List<String> groupNamesF = groupNames;
-        Map<String, Object> resultMap;
-        try {
-            resultMap = ApposeClusteringService.withExtensionClassLoader(() ->
-                    runCnTask(coords, typeLabels, classNames, window.kNeighbors(), nNeighborhoods,
-                            seed, generateHeatmap, resultsDir, imageIds, imageNames,
-                            groupLabelsF, groupNamesF, window.radiusMode(),
-                            window.radiusMicrons(), window.radiusMode() ? pixelSizes : null,
-                            areaIdsF, areaNamesF, progress));
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("Cellular-neighborhood analysis failed: " + e.getMessage(), e);
+        Map<String, Object> resultMap = taskResultOrNullWhenCanceled(() ->
+                runCnTask(coords, typeLabels, classNames, window.kNeighbors(), nNeighborhoods,
+                        seed, generateHeatmap, resultsDir, imageIds, imageNames,
+                        groupLabelsF, groupNamesF, window.radiusMode(),
+                        window.radiusMicrons(), window.radiusMode() ? pixelSizes : null,
+                        areaIdsF, areaNamesF, progress));
+        if (resultMap == null) {
+            report(progress, "Canceled -- no labels were applied.");
+            return new CnProjectResult(false, 0, totalCells, loaded.size(), null,
+                    "", "", "", "", "", "", "", divergenceWarning, runId, paramsHash);
         }
 
         int[] cnLabels = (int[]) resultMap.get("labels");
@@ -1024,6 +1019,26 @@ public class CellularNeighborhoodWorkflow {
             spatialNd.close();
             if (labelsNd != null) labelsNd.close();
             currentTask = null;
+        }
+    }
+
+    /**
+     * Runs the Python task under the extension's class loader.
+     *
+     * @param task the call that submits the task and reads its outputs
+     * @return the task's results, or null when the task was canceled
+     * @throws IOException when the task failed
+     */
+    static Map<String, Object> taskResultOrNullWhenCanceled(
+            java.util.concurrent.Callable<Map<String, Object>> task) throws IOException {
+        try {
+            return ApposeClusteringService.withExtensionClassLoader(task);
+        } catch (qupath.ext.qpcat.service.ApposeTaskRunner.CanceledException e) {
+            return null;
+        } catch (IOException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IOException("Cellular-neighborhood analysis failed: " + e.getMessage(), e);
         }
     }
 

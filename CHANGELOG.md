@@ -243,6 +243,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); QP-
 
 ### Fixed
 
+- **Cancel in Cellular Neighborhoods is reported as a cancel.** Pressing Cancel while the
+  Python step was running ended with "Cellular-neighborhood analysis failed: ... Task canceled"
+  and an error entry in the operation log. It now ends with "Canceled -- no labels were
+  applied.", as it already did for a cancel before or after the Python step.
+
 - **Bug reports now hide a Windows user name with accented or other non-English letters even when its letter case differs.** A path such as `C:\USERS\MÜLLER` for the account `Müller` was left unredacted.
 
 - **A broken GPU Leiden result is caught even when cuGraph misreports its modularity.**
