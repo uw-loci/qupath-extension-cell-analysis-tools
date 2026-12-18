@@ -12,6 +12,8 @@
 #   fail             LAUNCH, then FAILURE "boom"
 #   silent-then-die  LAUNCH, no UPDATE of the script's own, then "thread death"
 #                    (a script that never calls task.update dies part-way)
+#   wait-cancel      LAUNCH, UPDATE "waiting", then nothing until a CANCEL
+#                    request for the task arrives, answered with CANCELATION
 #
 # The worker does not execute the script. To stand in for the start marker the
 # runner puts in front of every script, it sends one UPDATE carrying the marker
@@ -70,6 +72,14 @@ for raw in sys.stdin:
         continue
     if mode == "fail":
         respond(uuid, "FAILURE", error="boom")
+        continue
+    if mode == "wait-cancel":
+        respond(uuid, "UPDATE", message="waiting", current=0, maximum=1)
+        for cancel_raw in sys.stdin:
+            cancel = json.loads(cancel_raw) if cancel_raw.strip() else {}
+            if cancel.get("requestType") == "CANCEL" and cancel.get("task") == uuid:
+                respond(uuid, "CANCELATION")
+                break
         continue
 
     respond(uuid, "UPDATE", message="working", current=1, maximum=1)

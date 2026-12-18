@@ -104,7 +104,9 @@ class ApposeTaskRunnerTest {
     static void requirePython() {
         boolean available = false;
         try {
-            Process p = new ProcessBuilder("python3", "--version").redirectErrorStream(true).start();
+            Process p = new ProcessBuilder("python3", "--version")
+                    .redirectErrorStream(true)
+                    .start();
             available = p.waitFor() == 0;
         } catch (IOException | InterruptedException e) {
             // not available
@@ -199,7 +201,8 @@ class ApposeTaskRunnerTest {
     @Test
     void theStartMarkerSharesTheFirstLineWhenThatIsSafe() {
         String marker = "task.update(\"" + ApposeTaskRunner.START_MARKER + "\")";
-        assertEquals(marker + "; \"\"\"Doc.\"\"\"\nx = 1\n", ApposeTaskRunner.withStartMarker("\"\"\"Doc.\"\"\"\nx = 1\n"));
+        assertEquals(
+                marker + "; \"\"\"Doc.\"\"\"\nx = 1\n", ApposeTaskRunner.withStartMarker("\"\"\"Doc.\"\"\"\nx = 1\n"));
         assertEquals(marker + "; # note\nx = 1\n", ApposeTaskRunner.withStartMarker("# note\nx = 1\n"));
         assertEquals(marker + "; import os\n", ApposeTaskRunner.withStartMarker("import os\n"));
         assertEquals(marker + "\nx = 1\n", ApposeTaskRunner.withStartMarker("\nx = 1\n"));
@@ -251,6 +254,24 @@ class ApposeTaskRunnerTest {
     }
 
     @Test
+    void aCanceledTaskThrowsCanceledNotAFailure() {
+        List<Task> created = new ArrayList<>();
+        ApposeTaskRunner.Options options = new ApposeTaskRunner.Options()
+                .onCreated(created::add)
+                .listener(event -> {
+                    if (event.responseType == ResponseType.UPDATE) {
+                        created.get(0).cancel();
+                    }
+                });
+        ApposeTaskRunner.CanceledException e =
+                assertThrows(ApposeTaskRunner.CanceledException.class, () -> run("wait-cancel", options));
+        assertTrue(e.getMessage().contains("was canceled"), e.getMessage());
+        assertFalse(e.getMessage().contains("failed"), e.getMessage());
+        assertEquals(TaskStatus.CANCELED, created.get(0).status);
+        assertEquals(0, workers.replacements);
+    }
+
+    @Test
     void anOrdinaryFailureIsNotRetried() {
         IOException e = assertThrows(IOException.class, () -> run("fail", null));
         assertTrue(e.getMessage().contains("boom"), e.getMessage());
@@ -288,8 +309,9 @@ class ApposeTaskRunnerTest {
 
     @Test
     void aThrowingListenerDoesNotBreakTheTask() throws IOException {
-        ApposeTaskRunner.Options options = new ApposeTaskRunner.Options()
-                .listener(event -> { throw new IllegalStateException("listener bug"); });
+        ApposeTaskRunner.Options options = new ApposeTaskRunner.Options().listener(event -> {
+            throw new IllegalStateException("listener bug");
+        });
         Task task = run("complete", options);
         assertEquals(TaskStatus.COMPLETE, task.status);
         assertFalse(task.outputs.isEmpty());

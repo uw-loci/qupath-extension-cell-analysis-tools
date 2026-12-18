@@ -17,8 +17,9 @@ import java.util.regex.Pattern;
 import org.apposed.appose.Service;
 import org.apposed.appose.Service.ResponseType;
 import org.apposed.appose.Service.Task;
-import org.apposed.appose.TaskException;
+import org.apposed.appose.Service.TaskStatus;
 import org.apposed.appose.TaskEvent;
+import org.apposed.appose.TaskException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -55,6 +56,15 @@ import org.slf4j.LoggerFactory;
  *   <li><b>Log thread death at WARN.</b> It is expected and recovered; at ERROR
  *       every user report starts with a false alarm.</li>
  * </ol>
+ *
+ * <h2>Cancel</h2>
+ *
+ * <p>A caller cancels by keeping the task from {@link Options#onCreated} and
+ * calling {@code task.cancel()}; the Python side sees
+ * {@code task.cancel_requested} and stops at its next check. {@link #run} then
+ * throws {@link CanceledException}, never a plain failure and never a normal
+ * return, so a caller cannot read outputs from a task that did not finish. A
+ * cancel is logged at INFO and is never retried.
  *
  * <p>Locking is the caller's: hold whatever serializes your tasks around the
  * call, and make sure that lock is not the worker object itself, because the
@@ -130,6 +140,23 @@ public final class ApposeTaskRunner {
         }
     }
 
+    /**
+     * The task ended because it was canceled. It is an {@link IOException} so
+     * that a caller with no cancel of its own needs no extra handling; a caller
+     * that cancels catches it first and reports a cancel, not a failure.
+     */
+    public static final class CanceledException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        /**
+         * @param message what was canceled
+         * @param cause   the Appose exception that reported it; may be null
+         */
+        public CanceledException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
     private ApposeTaskRunner() {}
 
     /**
@@ -171,12 +198,19 @@ public final class ApposeTaskRunner {
      * @param script   the Python to run
      * @param inputs   task inputs; may be null
      * @param options  retry and listener settings; null for the defaults
-     * @return the finished task, whose status is COMPLETE or CANCELED
+     * @return the finished task, whose status is COMPLETE
+     * @throws CanceledException if the task was canceled
      * @throws IOException if the task failed, crashed, could not be submitted,
      *                     or the thread was interrupted
      */
-    public static Task run(String label, WorkerSource source, String taskName, String script,
-            Map<String, Object> inputs, Options options) throws IOException {
+    public static Task run(
+            String label,
+            WorkerSource source,
+            String taskName,
+            String script,
+            Map<String, Object> inputs,
+            Options options)
+            throws IOException {
         Options opts = options != null ? options : new Options();
         String what = label + " task '" + taskName + "'";
         String submitted = withStartMarker(script);
@@ -205,8 +239,11 @@ public final class ApposeTaskRunner {
                         logger.error("{} CRASH (attempt {}): {}", what, attemptNo, task.error);
                     } else if (event.responseType == ResponseType.FAILURE) {
                         if (ApposeSupport.isThreadDeath(task.error) && !pythonStarted.get()) {
-                            logger.warn("{} FAILURE (attempt {}): stale worker, no Python ran: {}",
-                                    what, attemptNo, task.error);
+                            logger.warn(
+                                    "{} FAILURE (attempt {}): stale worker, no Python ran: {}",
+                                    what,
+                                    attemptNo,
+                                    task.error);
                         } else {
                             logger.error("{} FAILURE (attempt {}): {}", what, attemptNo, task.error);
                         }
@@ -237,24 +274,35 @@ public final class ApposeTaskRunner {
                     }
                     throw new IOException(what + " interrupted", e);
                 } catch (TaskException te) {
+                    if (task.status == TaskStatus.CANCELED) {
+                        logger.info("{} was canceled after {} ms", what, ApposeSupport.elapsedMs(started));
+                        throw new CanceledException(what + " was canceled", te);
+                    }
                     String message = te.getMessage() == null ? "" : te.getMessage();
                     boolean threadDeath = ApposeSupport.isThreadDeath(message);
                     boolean retryable = threadDeath && !pythonStarted.get() && attempt < opts.maxAttempts;
                     if (!retryable) {
                         if (threadDeath && pythonStarted.get()) {
-                            logger.error("{} died after its Python had started; not retried, because a rerun "
-                                    + "would repeat whatever the script already did", what);
+                            logger.error(
+                                    "{} died after its Python had started; not retried, because a rerun "
+                                            + "would repeat whatever the script already did",
+                                    what);
                         }
                         throw new IOException(what + " failed: " + message, te);
                     }
-                    logger.warn("{}: stale Python worker (attempt {}/{}); replacing the worker and retrying",
-                            what, attempt, opts.maxAttempts);
+                    logger.warn(
+                            "{}: stale Python worker (attempt {}/{}); replacing the worker and retrying",
+                            what,
+                            attempt,
+                            opts.maxAttempts);
                     long start = System.nanoTime();
                     try {
                         source.replaceWorker(worker);
                     } catch (IOException re) {
-                        throw new IOException(what + " failed: " + message
-                                + " (replacing the worker also failed: " + re.getMessage() + ")", te);
+                        throw new IOException(
+                                what + " failed: " + message + " (replacing the worker also failed: " + re.getMessage()
+                                        + ")",
+                                te);
                     }
                     logger.info("{}: replaced the Python worker in {} ms", what, ApposeSupport.elapsedMs(start));
                     long delay = opts.retryDelayMs * attempt;
@@ -272,7 +320,8 @@ public final class ApposeTaskRunner {
                 if (attempt > 1) {
                     logger.info("{} succeeded on attempt {}", what, attempt);
                 }
-                logger.debug("{} finished with status {} in {} ms", what, task.status, ApposeSupport.elapsedMs(started));
+                logger.debug(
+                        "{} finished with status {} in {} ms", what, task.status, ApposeSupport.elapsedMs(started));
                 return task;
             } finally {
                 Thread.currentThread().setContextClassLoader(original);
