@@ -1,5 +1,7 @@
 package qupath.ext.qpcat;
 
+import qupath.ext.qpcat.model.JobOutcome;
+import qupath.ext.qpcat.ui.BackgroundJob;
 import qupath.ext.qpcat.ui.SavedDataTracker;
 import qupath.ext.qpcat.ui.VersionedTitle;
 import qupath.ext.qpcat.ui.Tooltips;
@@ -757,18 +759,22 @@ public class QpcatExtension implements QuPathExtension, GitHubProject {
                 + "and re-download all dependencies (~1.5-2.5 GB).\n\nContinue?");
         if (!confirm) return;
 
-        try {
+        // Stopping the worker can wait 5 s and the delete removes a multi-GB tree, both behind
+        // the service's lock: off the JavaFX thread.
+        environmentReady.set(false);
+        Dialogs.showInfoNotification(EXTENSION_NAME, "Removing the Python environment...");
+        BackgroundJob.start("QPCAT-RebuildEnv", logger, () -> {
             ApposeClusteringService.getInstance().shutdown();
             ApposeClusteringService.getInstance().deleteEnvironment();
-        } catch (Exception e) {
-            logger.error("Failed to delete environment", e);
-            UserErrors.notify(logger, EXTENSION_NAME,
-                    "Failed to delete environment: " + e.getMessage());
-            return;
-        }
-
-        environmentReady.set(false);
-        showSetupDialog(qupath);
+            return JobOutcome.ok();
+        }, ended -> {
+            if (!ended.isOk()) {
+                UserErrors.notify(logger, EXTENSION_NAME,
+                        "Failed to delete environment: " + ended.reason());
+                return;
+            }
+            showSetupDialog(qupath);
+        });
     }
 
     private void showSystemInfo() {
